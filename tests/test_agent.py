@@ -1,3 +1,6 @@
+import pytest
+
+from data.scenario import SCENARIOS
 from agent.analyst import DroneSecurityAgent
 from agent.indexer import FrameIndexer
 
@@ -71,3 +74,25 @@ def test_ask_agent_queries():
     assert "Restricted Vault" not in ag.ask("show medium alerts", records)
     assert "Person" in ag.ask("how many people?", records)
     assert "Ford" not in ag.ask("how many people?", records)
+
+
+def test_scenario_alerts():
+    expected = {
+        "Quiet Night Shift": [],
+        "Daytime Operations": [],
+        "Night Shift - Suspicious Activity": [1, 4, 6, 7, 8],
+    }
+    for name, frames in SCENARIOS.items():
+        ag = DroneSecurityAgent()
+        alerts = [f["frame_id"] for f in frames if ag.process_frame(f)["severity"] != "INFO"]
+        assert alerts == expected[name], name
+
+
+@pytest.mark.parametrize("text", [
+    "No intruder detected.", "No fire or smoke.", "Firewood stacked near garage.",
+    "Gate locked. Fence intact.",
+])
+def test_no_false_alarm(text):
+    r = DroneSecurityAgent().process_frame(
+        {"frame_id": 1, "timestamp": "2026-12-29 01:30:00", "zone": "Garage", "description": text})
+    assert r["severity"] == "INFO"
