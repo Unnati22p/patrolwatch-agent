@@ -1,0 +1,86 @@
+import pandas as pd
+import streamlit as st
+from agent.analyst import DroneSecurityAgent
+from agent.indexer import FrameIndexer
+from data.scenario import SCENARIOS
+
+st.set_page_config(page_title="PatrolWatch — Drone Security Agent", layout="wide")
+
+st.sidebar.title("Control Panel")
+scenario_name = st.sidebar.selectbox("Patrol Scenario", list(SCENARIOS.keys()))
+loiter_on = st.sidebar.toggle("After-hours loitering (HIGH)", True)
+restricted_on = st.sidebar.toggle("Restricted zone entry (HIGH)", True)
+repeat_on = st.sidebar.toggle("Repeat vehicle (MEDIUM)", True)
+battery_on = st.sidebar.toggle("Low battery alert (<=20%)", True)
+
+st.sidebar.divider()
+st.sidebar.subheader("Add Live Frame")
+with st.sidebar.form("new_frame", clear_on_submit=True):
+    ts = st.text_input("Time", "2026-12-29 01:30:00")
+    zn = st.selectbox("Zone", ["Main Gate", "Garage", "Loading Dock", "Perimeter North", "Restricted Vault"])
+    bat = st.slider("Drone Battery %", 5, 100, 72)
+    ds = st.text_input("What the camera sees", "")
+    submitted = st.form_submit_button("Add Frame")
+
+if "extra" not in st.session_state or st.session_state.get("last") != scenario_name:
+    st.session_state.extra = []
+    st.session_state.last = scenario_name
+
+if submitted and ds.strip():
+    fid = len(SCENARIOS[scenario_name]) + len(st.session_state.extra) + 1
+    st.session_state.extra.append({
+        "frame_id": fid, "timestamp": ts, "zone": zn,
+        "altitude_m": 19.0, "lat": 18.5205, "lon": 73.8565,
+        "battery_pct": bat, "description": ds.strip(),
+    })
+    st.sidebar.success(f"Added frame #{fid}")
+
+agent = DroneSecurityAgent(loiter_on, restricted_on, repeat_on, battery_on)
+indexer = FrameIndexer(":memory:")
+for f in SCENARIOS[scenario_name] + st.session_state.extra:
+    indexer.add_record(agent.process_frame(f))
+
+records = indexer.get_all()
+alerts = [r for r in records if r["severity"] in ("HIGH", "MEDIUM", "LOW")]
+high_n = sum(1 for r in records if r["severity"] == "HIGH")
+
+st.title("PatrolWatch — Drone Security Analyst Agent")
+st.caption("Tracks drone telemetry and video frame descriptions, flags security or battery risks, and indexes every frame for search.")
+
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Frames", len(records))
+c2.metric("Alerts", len(alerts), f"{high_n} HIGH" if high_n else "None", delta_color="inverse" if high_n else "normal")
+c3.metric("Repeat Objects", len(agent.repeat_objects()))
+c4.metric("Zones Covered", len({r["zone"] for r in records}))
+
+st.info(f"**Shift Summary:** {agent.summary(records)}")
+
+t1, t2, t3, t4 = st.tabs(["Alerts", "All Logs", "Search Index", "Ask Agent"])
+
+with t1:
+    if not alerts:
+        st.success("No alerts raised in this shift.")
+    for a in alerts:
+        with st.container(border=True):
+            st.markdown(f"**[{a['severity']}] {a['event_type']}** — `{a['timestamp']}` | {a['zone']} | Battery: {a['battery_pct']}%")
+            st.write(a["description"])
+            st.caption(f"Why: {a['alert_reason']} | Action: {a['recommended_action']}")
+
+with t2:
+    cols = ["frame_id", "timestamp", "zone", "altitude_m", "battery_pct", "objects_csv", "severity", "description"]
+    st.dataframe(pd.DataFrame(records)[cols], use_container_width=True, hide_index=True)
+
+with t3:
+    a, b, c = st.columns([2, 1, 1])
+    kw = a.text_input("Keyword / object", placeholder="e.g. White SUV, loitering")
+    zf = b.selectbox("Zone", ["All Zones", "Main Gate", "Garage", "Loading Dock", "Perimeter North", "Restricted Vault"])
+    sf = c.selectbox("Severity", ["All", "HIGH", "MEDIUM", "LOW", "INFO"])
+    res = indexer.search(kw, zf, sf)
+    st.write(f"{len(res)} match(es)")
+    if res:
+        st.dataframe(pd.DataFrame(res)[["frame_id", "timestamp", "zone", "battery_pct", "objects_csv", "severity", "description"]], use_container_width=True, hide_index=True)
+
+with t4:
+    q = st.text_input("Ask about this patrol", placeholder="e.g. which vehicles repeated? or check low battery")
+    if q:
+        st.markdown(agent.ask(q, records))
