@@ -68,7 +68,24 @@ with t1:
 
 with t2:
     cols = ["frame_id", "timestamp", "zone", "altitude_m", "battery_pct", "objects_csv", "severity", "description"]
-    st.dataframe(pd.DataFrame(records)[cols], use_container_width=True, hide_index=True)
+    df_logs = pd.DataFrame(records)
+    st.dataframe(df_logs[cols], use_container_width=True, hide_index=True)
+
+    st.download_button(
+        "Download Logs as CSV",
+        data=df_logs[cols].to_csv(index=False).encode("utf-8"),
+        file_name="patrolwatch_logs.csv",
+        mime="text/csv",
+    )
+
+    m1, m2 = st.columns(2)
+    with m1:
+        st.subheader("Drone Patrol Path")
+        st.map(df_logs[["lat", "lon"]])
+    with m2:
+        st.subheader("Battery Over Time (%)")
+        st.line_chart(df_logs.set_index("timestamp")["battery_pct"])
+
 
 with t3:
     a, b, c = st.columns([2, 1, 1])
