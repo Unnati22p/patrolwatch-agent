@@ -11,14 +11,10 @@ KNOWN_OBJECTS = [
 
 VEHICLE_KEYWORDS = ("suv", "truck", "van", "ford", "f150", "pickup", "car", "sedan")
 PERSON_KEYWORDS = ("person", "people", "man", "woman", "intruder", "two people")
-HAZARD_KEYWORDS = ("fire", "smoke", "flames", "spark", "explosion")
+HAZARD_KEYWORDS = ("fire", "smoke", "flames", "spark", "sparks", "explosion")
 INTRUSION_KEYWORDS = (
-    "climbing", "fence", "breaking", "break-in", "lock", "forced",
-    "tamper", "intruder", "trespass", "unauthorized", "unauthorised",
-)
-NEGATION_CLEAR_KEYWORDS = (
-    "no person", "no one", "nobody", "area clear", "all clear",
-    "nothing suspicious", "no movement", "empty",
+    "climbing", "jumping", "breaking", "break-in", "forced",
+    "tamper", "tampering", "intruder", "trespass", "trespassing",
 )
 UNAPPROVED_KEYWORDS = (
     "without scheduled", "without clearance", "without approval",
@@ -34,7 +30,13 @@ def get_hour(ts):
 
 
 def _has_any(text, phrases):
-    return any(p in text for p in phrases)
+    # Whole words only, so "fire" does not match "firewood"
+    return any(re.search(r"\b" + re.escape(p) + r"\b", text) for p in phrases)
+
+
+def _strip_negated(text):
+    # Drops "no intruder", "no fire or smoke" before looking for threats
+    return re.sub(r"\b(no|nobody|no one)\b(\s+[\w-]+(\s+(or|and)\s+[\w-]+)?)?", " ", text)
 
 
 def _is_vehicle(obj_name):
@@ -46,9 +48,7 @@ def _is_person(obj_name):
 
 
 def find_objects(text):
-    t = text.lower()
-    if _has_any(t, ("no person", "no one", "nobody")):
-        t = re.sub(r"\b(no person|no one|nobody)\b", "", t)
+    t = _strip_negated(text.lower())
 
     found = []
     for obj in KNOWN_OBJECTS:
@@ -74,7 +74,6 @@ class DroneSecurityAgent:
         hour = get_hour(frame["timestamp"])
         is_night = hour >= 22 or hour < 5
 
-        is_clear_scene = _has_any(desc, NEGATION_CLEAR_KEYWORDS)
         is_unapproved = _has_any(desc, UNAPPROVED_KEYWORDS)
         is_approved = (not is_unapproved) and _has_any(desc, APPROVED_KEYWORDS)
         is_departing = any(w in desc for w in ("leaving", "departing", "exiting", "exited"))
@@ -85,10 +84,11 @@ class DroneSecurityAgent:
                 if is_approved and _is_vehicle(o):
                     self.approved_objects.add(o)
 
-        has_person = (not is_clear_scene) and _has_any(desc, PERSON_KEYWORDS)
-        has_intruder_term = _has_any(desc, ("intruder", "trespass"))
-        has_hazard = _has_any(desc, HAZARD_KEYWORDS)
-        has_intrusion = _has_any(desc, INTRUSION_KEYWORDS)
+        threat_text = _strip_negated(desc)
+        has_person = _has_any(threat_text, PERSON_KEYWORDS)
+        has_intruder_term = _has_any(threat_text, ("intruder", "trespass", "trespassing"))
+        has_hazard = _has_any(threat_text, HAZARD_KEYWORDS)
+        has_intrusion = _has_any(threat_text, INTRUSION_KEYWORDS)
         is_guard_only = ("guard" in desc) and not has_intruder_term and not has_intrusion
 
         event_type, severity, reason, action = "Clear Check", "INFO", "", ""
@@ -101,7 +101,7 @@ class DroneSecurityAgent:
             action = "Dispatch emergency response and inspect the zone immediately."
 
         # 2. Active intrusion / break-in / climbing / intruder
-        elif has_intrusion and not (is_unapproved and not any(k in desc for k in ("climbing", "fence", "breaking", "lock", "forced", "tamper", "intruder", "trespass"))):
+        elif has_intrusion:
             event_type = "Security Intrusion"
             severity = "HIGH"
             reason = f"Suspicious intrusion activity detected at {frame['zone']} ({frame['timestamp']})."
@@ -123,8 +123,8 @@ class DroneSecurityAgent:
             action = "Alert on-site security and check vault door immediately."
 
         # 5. After-hours loitering
-        elif self.loiter_rule and is_night and not is_clear_scene and (
-            "loitering" in desc or (has_person and not is_guard_only)
+        elif self.loiter_rule and is_night and (
+            "loitering" in threat_text or (has_person and not is_guard_only)
         ):
             event_type = "After-Hours Loitering"
             severity = "HIGH"
@@ -208,13 +208,13 @@ class DroneSecurityAgent:
             hits = [r for r in records if r["severity"] == "MEDIUM"]
             if not hits:
                 return "No MEDIUM alerts in this patrol."
-            return "\n".join(f"- **{r['timestamp']} ({r['zone']})**: {r['description']}" for r in hits)
+            return "\n".join(f"- **{r['timestamp']} ({r['zone']})** {r['event_type']}: {r['description']}" for r in hits)
 
         if "high" in q or "breach" in q or "urgent" in q or "risk" in q:
             hits = [r for r in records if r["severity"] == "HIGH"]
             if not hits:
                 return "No HIGH alerts in this patrol."
-            return "\n".join(f"- **{r['timestamp']} ({r['zone']})**: {r['description']}" for r in hits)
+            return "\n".join(f"- **{r['timestamp']} ({r['zone']})** {r['event_type']}: {r['description']}" for r in hits)
 
         if "alert" in q:
             hits = [r for r in records if r["severity"] in ("HIGH", "MEDIUM")]
@@ -240,6 +240,8 @@ class DroneSecurityAgent:
         # Repeat vehicles / objects
         if any(w in q for w in ["repeat", "twice", "how many"]):
             reps = self.repeat_objects()
+            if "vehicle" in q:
+                reps = {k: v for k, v in reps.items() if _is_vehicle(k)}
             if not reps:
                 return "No objects showed up more than once."
             return "\n".join(f"- **{k}**: seen {v} times" for k, v in reps.items())
