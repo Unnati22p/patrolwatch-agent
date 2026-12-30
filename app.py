@@ -72,6 +72,8 @@ c4.metric("Zones Covered", len({r["zone"] for r in records}))
 fallback_sum = agent.summary(records)
 records_key = tuple(tuple(sorted(r.items())) for r in records)
 summary_text, sum_mode = cached_shift_summary(records_key, fallback_sum)
+if sum_mode != "gemini":
+    cached_shift_summary.clear(records_key, fallback_sum)
 label = "Gemini" if sum_mode == "gemini" else "Rule Fallback"
 st.info(f"**Shift Summary ({label}):** {summary_text}")
 
@@ -87,6 +89,8 @@ with t1:
         for idx, group in enumerate(incidents, 1):
             group_key = tuple(tuple(sorted(a.items())) for a in group)
             story_text, story_mode = cached_incident_story(group_key)
+                if story_mode != "gemini":
+                    cached_incident_story.clear(group_key)
             mode_label = "Gemini" if story_mode == "gemini" else "Rule Fallback"
             with st.container(border=True):
                 st.markdown(f"**Incident #{idx}** ({len(group)} linked alerts) — *{mode_label}*")
