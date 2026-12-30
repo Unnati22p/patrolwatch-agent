@@ -1,63 +1,105 @@
 # PatrolWatch — Drone Security Analyst Agent
 
-**Live App:** [patrolwatch-agent.streamlit.app](https://patrolwatch-agent.streamlit.app)
+**Live app:** [patrolwatch-agent.streamlit.app](https://patrolwatch-agent.streamlit.app)
 
-PatrolWatch is a hybrid drone security monitoring dashboard that combines deterministic rule-based alerting with **Gemini (`gemini-3.5-flash-lite`)** to process simulated drone telemetry, video frame descriptions, and uploaded surveillance images. It tracks repeat sightings across frames, clusters related alerts into incident narratives, flags security and battery risks, and indexes every event for quick search and Q&A.
+PatrolWatch is a prototype agent that watches a property through a docked drone. It reads simulated telemetry and video frame descriptions, raises alerts, indexes every frame, and uses **Gemini (`gemini-3.5-flash-lite`)** to summarise the shift, answer questions and describe uploaded images.
+
+## Value to a property owner
+- Surfaces the events that need attention, so nobody has to read every frame.
+- Explains each alert and recommends an action.
+- Keeps a searchable record of the shift.
+
+## Key requirements
+1. Remember objects across frames and flag repeat sightings.
+2. Raise explainable alerts from defined rules.
+3. Index every frame for search and follow-up questions.
 
 ## Features
-- **3 Patrol Scenarios:** Switch between *Night Shift - Suspicious Activity*, *Daytime Operations*, and *Quiet Night Shift* to see how the agent handles emergencies, routine scheduled work, and calm shifts.
-- **Configurable Rules:** Toggle alerts on or off in real time (*After-hours loitering*, *Restricted zone entry*, *Repeat vehicle*, and *Low battery ≤20%*).
-- **Live Frame Simulator:** Add new timestamped drone sightings directly from the sidebar and watch alerts and KPIs update immediately.
-- **Cross-Frame Memory & Alerts:** Tracks repeat objects (e.g., *White SUV*) across a shift and attaches a clear reason and recommended action to each alert.
-- **Gemini AI Shift Summary & Q&A:** Generates concise shift summaries and answers plain-English follow-up questions in the **Ask Agent** tab grounded in exact log timestamps (with automatic fallback to deterministic rules if no API key is configured).
-- **Gemini Vision (`Analyze Image` tab):** Upload a JPG/PNG surveillance image for Gemini to describe visible people, vehicles, actions, or hazards, then immediately feed that description into the rule engine to check for alerts and repeat sightings.
-- **Incident Story Clustering:** Groups security alerts occurring within 20 minutes of each other into concise 2-sentence incident narratives in the **Alerts** tab, clearly labeling whether they were generated via Gemini or rule fallback.
-- **SQLite Search Index, Telemetry Views & Export:** Filter logs by keyword, zone, or severity, view drone patrol paths on a map, track battery drop over time, and download shift logs as CSV.
+- **Three patrol scenarios:** Night Shift - Suspicious Activity, Daytime Operations and Quiet Night Shift.
+- **Alert rules:** after-hours loitering, restricted zone entry, repeat vehicle, low battery (20% or less), intrusion, fire or smoke, and unauthorised vehicle. The first four can be switched off in the sidebar.
+- **Live frame form:** add your own timestamped frame and see how the rules respond.
+- **Gemini shift summary and Q&A:** a one-sentence summary and answers based on the logged records.
+- **Image analysis:** upload a JPG or PNG. Gemini describes it, the rules assess the description, and the frame is added to the logs.
+- **Incident Story:** security alerts no more than 20 minutes apart are linked into one short narrative. A link based on timing is only a possibility, not proof.
+- **Logs and search:** SQLite search by keyword, zone or severity, patrol map, battery chart and CSV download.
+- **Fallback:** if Gemini is unavailable, the summary, Q&A and Incident Story use rule-based text. Image analysis needs Gemini.
 
-## Evaluation: Rule Engine vs. Gemini (`data/eval.csv`)
+## Architecture
+```mermaid
+flowchart TD
+    A[Simulated telemetry and frame text] --> D[Rule engine with cross-frame memory]
+    B[Uploaded image] --> C[Gemini Vision description] --> D
+    D --> E[(In-memory SQLite index)]
+    E --> F[Streamlit dashboard]
+    E --> G[Incident grouping]
+    E --> H[Gemini summary and Q&A]
+    G --> I[Gemini Incident Story]
+    H --> F
+    I --> F
+```
 
-Evaluated across 30 labeled patrol frames using `eval.py`, comparing the deterministic rule engine (`DroneSecurityAgent`) against `gemini-3.5-flash-lite`:
+Rules decide the alerts, so the same input gives the same result. Gemini describes, summarises and answers.
 
-| Metric | Rule Engine (`DroneSecurityAgent`) | Gemini (`gemini-3.5-flash-lite`) |
+## Evaluation: rules vs Gemini
+`eval.py` compares both on 30 self-labelled frames in `data/eval.csv`.
+
+| Metric | Rule engine | Gemini |
 | --- | :---: | :---: |
-| **Evaluated** | 30 / 30 | 30 / 30 |
-| **Exact Matches** | 16 / 30 (**53.3%**) | 28 / 30 (**93.3%**) |
-| **Missed Threats** | 9 | **0** |
-| **False Alarms** | 5 | **0** |
+| Exact matches | 21 / 30 (70.0%) | GEMINI_EXACT |
+| Missed threats | 9 | GEMINI_MISSED |
+| False alarms | 0 | GEMINI_FALSE |
 
-*Run the benchmark yourself:*
-```
-export GEMINI_API_KEY="your-key-here"
-python eval.py
-```
+The rules miss threats worded in ways their keywords do not cover, such as a propped-open restricted door or an unattended box. This is a small test set, so treat the results as indicative.
 
-## Project Structure
-```
-patrolwatch-agent/
-├── app.py                # Streamlit dashboard UI (Alerts, Logs, Search, Ask Agent, Analyze Image)
-├── eval.py               # 30-row Rule Engine vs. Gemini benchmark script
-├── requirements.txt      # Python dependencies
-├── data/
-│   ├── scenario.py       # Simulated patrol scenarios (telemetry + frame text)
-│   └── eval.csv          # 30 labeled patrol frames for evaluation
-├── agent/
-│   ├── analyst.py        # Object tracking, alert rules, fallback summary & Q&A logic
-│   ├── indexer.py        # In-memory SQLite storage and search
-│   ├── llm.py            # Gemini shift summary, Q&A, and Vision analysis
-│   └── incidents.py      # 20-minute alert clustering and Incident Story generation
-└── tests/
-    └── test_agent.py     # Unit tests (3 passing)
-```
+## Scale benchmark
+`bench_scale.py` times the rule engine and SQLite inserts only. It excludes Gemini calls and dashboard rendering. These ranges come from two runs on a test machine; results vary by machine.
 
+| Frames | Time |
+| ---: | ---: |
+| 100 | about 0.02–0.03 s |
+| 1,000 | about 0.14–0.26 s |
+| 10,000 | about 1.4–2.6 s |
 
-## Run Locally
-```
+## Run locally
+```bash
 pip install -r requirements.txt
-export GEMINI_API_KEY="your-key-here"   # Optional: app falls back to rules if unset
+export GEMINI_API_KEY="your-key-here"   # optional
 streamlit run app.py
 ```
 
-## Run Tests
+## Tests and benchmarks
+```bash
+python -m pytest                      # 12 tests
+PYTHONPATH=. python eval.py           # needs GEMINI_API_KEY for the Gemini column
+PYTHONPATH=. python bench_scale.py
 ```
-PYTHONPATH=. pytest tests/test_agent.py
+
+## Project structure
 ```
+├── app.py              # Streamlit dashboard
+├── agent/
+│   ├── analyst.py      # Objects, memory, alert rules, fallback summary and Q&A
+│   ├── indexer.py      # SQLite storage and search
+│   ├── llm.py          # Gemini summary, Q&A and image description
+│   └── incidents.py    # Alert grouping and Incident Story
+├── data/
+│   ├── scenario.py     # Simulated patrol scenarios
+│   └── eval.csv        # Labelled evaluation frames
+├── tests/test_agent.py
+├── eval.py
+├── bench_scale.py
+└── requirements.txt
+```
+
+## Limitations
+- Video is simulated with text frames and single images. There is no live video stream.
+- Keyword rules can miss unfamiliar phrasing.
+- "Repeat" counts sightings in frames, not separate visits or confirmed identities.
+- Data is held in memory. Added frames are cleared on reload or scenario switch.
+- Q&A sends every record to Gemini, so a long history would need filtering first.
+
+## Next steps
+- Use Gemini as a second check on frames the rules mark as routine.
+- Process real video streams.
+- Store history in a persistent database, across days and drones.
+- Send notifications for HIGH alerts.
