@@ -97,9 +97,14 @@ def main():
     llm_preds = []
     print("\nRunning Gemini on 30 rows...")
     for r in rows:
-        pred = classify_with_gemini(client, r)
-        llm_preds.append(pred)
-        time.sleep(4.5)  # gentle pacing for free-tier rate limits
+            for attempt in range(4):
+                pred = classify_with_gemini(client, r)
+                if pred != "ERROR":
+                    break
+                time.sleep(15 * (attempt + 1))
+
+            llm_preds.append(pred)
+            time.sleep(4.5)  # gentle pacing for free-tier rate limits
 
     score_predictions(rows, llm_preds, f"Gemini ({MODEL_NAME})")
 
