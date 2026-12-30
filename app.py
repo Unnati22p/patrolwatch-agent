@@ -4,6 +4,7 @@ from agent.analyst import DroneSecurityAgent
 from agent.indexer import FrameIndexer
 from data.scenario import SCENARIOS
 from agent.llm import summarize_shift, ask_with_gemini, analyze_image
+from agent.incidents import group_incidents, build_incident_story
 
 st.set_page_config(page_title="PatrolWatch — Drone Security Agent", layout="wide")
 
@@ -65,6 +66,17 @@ t1, t2, t3, t4, t5 = st.tabs(["Alerts", "All Logs", "Search Index", "Ask Agent",
 with t1:
     if not alerts:
         st.success("No alerts raised in this shift.")
+    incidents = group_incidents(alerts, gap_minutes=20)
+    if incidents:
+        st.subheader("Incident Story")
+        for idx, group in enumerate(incidents, 1):
+            story_text, story_mode = build_incident_story(group)
+            mode_label = "Gemini" if story_mode == "gemini" else "Rule Fallback"
+            with st.container(border=True):
+                st.markdown(f"**Incident #{idx}** ({len(group)} linked alerts) — *{mode_label}*")
+                st.write(story_text)
+        st.divider()
+
     for a in alerts:
         with st.container(border=True):
             st.markdown(f"**[{a['severity']}] {a['event_type']}** — `{a['timestamp']}` | {a['zone']} | Battery: {a['battery_pct']}%")
