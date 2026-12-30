@@ -3,7 +3,7 @@ import streamlit as st
 from agent.analyst import DroneSecurityAgent
 from agent.indexer import FrameIndexer
 from data.scenario import SCENARIOS
-from agent.llm import summarize_shift, ask_with_gemini
+from agent.llm import summarize_shift, ask_with_gemini, analyze_image
 
 st.set_page_config(page_title="PatrolWatch — Drone Security Agent", layout="wide")
 
@@ -59,8 +59,8 @@ summary_text, sum_mode = summarize_shift(records, fallback_summary=fallback_sum)
 label = "Gemini" if sum_mode == "gemini" else "Rule Fallback"
 st.info(f"**Shift Summary ({label}):** {summary_text}")
 
+t1, t2, t3, t4, t5 = st.tabs(["Alerts", "All Logs", "Search Index", "Ask Agent", "Analyze Image"])
 
-t1, t2, t3, t4 = st.tabs(["Alerts", "All Logs", "Search Index", "Ask Agent"])
 
 with t1:
     if not alerts:
@@ -113,6 +113,49 @@ with t4:
             if ans_mode == "gemini"
             else "Answered via: Rule-based fallback"
         )
+
+with t5:
+    st.subheader("Analyze Drone Image (Gemini Vision)")
+    st.caption("Upload an aerial or security camera image. Gemini describes what it sees, then your rule engine decides the alert.")
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        img_time = st.text_input("Capture Time", value="2026-12-29 01:45:00", key="img_time")
+        img_zone = st.selectbox(
+            "Zone",
+            ["Main Gate", "Garage", "Loading Dock", "Perimeter North", "Restricted Vault"],
+            key="img_zone",
+        )
+    with col_b:
+        img_battery = st.slider("Drone Battery %", 0, 100, 75, key="img_battery")
+        uploaded_img = st.file_uploader("Upload JPG or PNG", type=["jpg", "jpeg", "png"])
+
+    if uploaded_img:
+        st.image(uploaded_img, caption="Uploaded Frame", use_container_width=True)
+        if st.button("Analyze Image & Run Rules"):
+            with st.spinner("Analyzing image with Gemini Vision..."):
+                desc, err = analyze_image(uploaded_img.getvalue(), uploaded_img.type)
+            if err:
+                st.warning(f"Vision error: {err}")
+            else:
+                st.info(f"**Gemini Vision description:** {desc}")
+                frame = {
+                    "frame_id": len(records) + 1,
+                    "timestamp": img_time,
+                    "zone": img_zone,
+                    "altitude_m": 19.0,
+                    "lat": 18.5205,
+                    "lon": 73.8565,
+                    "battery_pct": img_battery,
+                    "description": desc,
+                }
+                result = agent.process_frame(frame)
+                sev = result.get("severity", "INFO")
+                if sev in ("HIGH", "MEDIUM", "LOW"):
+                    st.error(f"**[{sev}] {result.get('event_type')}** — {result.get('alert_reason')} | Action: {result.get('recommended_action')}")
+                else:
+                    st.success("**[INFO]** No security alert triggered by your rules.")
+
         
         
     
