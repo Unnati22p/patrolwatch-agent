@@ -40,6 +40,13 @@ if "extra" not in st.session_state or st.session_state.get("last") != scenario_n
     st.session_state.last = scenario_name
     st.session_state.pop("last_vision", None)
 
+if submitted:
+    from datetime import datetime
+    try:
+        ts = datetime.fromisoformat(ts.strip()).strftime("%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        st.sidebar.error("Use the time format 2026-12-29 01:30:00")
+        submitted = False
 
 
 if submitted and ds.strip():
