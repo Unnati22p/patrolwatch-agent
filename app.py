@@ -3,6 +3,7 @@ import streamlit as st
 from agent.analyst import DroneSecurityAgent
 from agent.indexer import FrameIndexer
 from data.scenario import SCENARIOS
+from agent.llm import summarize_shift, ask_with_gemini
 
 st.set_page_config(page_title="PatrolWatch — Drone Security Agent", layout="wide")
 
@@ -53,7 +54,11 @@ c2.metric("Alerts", len(alerts), f"{high_n} HIGH" if high_n else "None", delta_c
 c3.metric("Repeat Objects", len(agent.repeat_objects()))
 c4.metric("Zones Covered", len({r["zone"] for r in records}))
 
-st.info(f"**Shift Summary:** {agent.summary(records)}")
+fallback_sum = agent.summary(records)
+summary_text, sum_mode = summarize_shift(records, fallback_summary=fallback_sum)
+label = "Gemini" if sum_mode == "gemini" else "Rule Fallback"
+st.info(f"**Shift Summary ({label}):** {summary_text}")
+
 
 t1, t2, t3, t4 = st.tabs(["Alerts", "All Logs", "Search Index", "Ask Agent"])
 
@@ -100,4 +105,14 @@ with t3:
 with t4:
     q = st.text_input("Ask about this patrol", placeholder="e.g. which vehicles repeated? or check low battery")
     if q:
-        st.markdown(agent.ask(q, records))
+        fallback_ans = agent.ask(q, records)
+        answer_text, ans_mode = ask_with_gemini(q, records, fallback_answer=fallback_ans)
+        st.markdown(answer_text)
+        st.caption(
+            "Answered via: Gemini (gemini-3.5-flash-lite)"
+            if ans_mode == "gemini"
+            else "Answered via: Rule-based fallback"
+        )
+        
+        
+    
