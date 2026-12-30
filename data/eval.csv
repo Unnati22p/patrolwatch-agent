@@ -24,8 +24,8 @@ id,timestamp,zone,battery_pct,description,expected_severity
 23,2026-12-29 02:36:00,Loading Dock,26,Scheduled security guard patrol logged at Loading Dock.,INFO
 24,2026-12-29 02:42:00,Restricted Vault,24,Restricted Vault door closed and locked. All clear.,INFO
 25,2026-12-29 02:48:00,Perimeter North,22,Clear visibility along Perimeter North. Area quiet.,INFO
-26,2026-12-29 02:55:00,Main Gate,19,Routine check at Main Gate. No suspicious activity.,LOW
-27,2026-12-29 03:01:00,Garage,16,Garage empty. Returning to dock soon.,LOW
-28,2026-12-29 03:08:00,Perimeter North,14,Perimeter North clear during final sweep.,LOW
-29,2026-12-29 03:15:00,Loading Dock,12,Loading Dock locked and quiet.,LOW
-30,2026-12-29 03:22:00,Main Gate,10,No movement detected at Main Gate.,LOW
+26,2026-12-29 02:55:00,Main Gate,19,Routine check at Main Gate. No suspicious activity.,MEDIUM
+27,2026-12-29 03:01:00,Garage,16,Garage empty. Returning to dock soon.,MEDIUM
+28,2026-12-29 03:08:00,Perimeter North,14,Perimeter North clear during final sweep.,MEDIUM
+29,2026-12-29 03:15:00,Loading Dock,12,Loading Dock locked and quiet.,MEDIUM
+30,2026-12-29 03:22:00,Main Gate,10,No movement detected at Main Gate.,MEDIUM
