@@ -6,6 +6,17 @@ from data.scenario import SCENARIOS
 from agent.llm import summarize_shift, ask_with_gemini, analyze_image
 from agent.incidents import group_incidents, build_incident_story
 
+@st.cache_data(ttl=600, show_spinner=False)
+def cached_shift_summary(records_tuple, fallback_sum):
+    records_list = [dict(r) for r in records_tuple]
+    return summarize_shift(records_list, fallback_summary=fallback_sum)
+
+@st.cache_data(ttl=600, show_spinner=False)
+def cached_incident_story(group_tuple):
+    group_list = [dict(g) for g in group_tuple]
+    return build_incident_story(group_list)
+
+
 st.set_page_config(page_title="PatrolWatch — Drone Security Agent", layout="wide")
 
 st.sidebar.title("Control Panel")
@@ -56,7 +67,8 @@ c3.metric("Repeat Objects", len(agent.repeat_objects()))
 c4.metric("Zones Covered", len({r["zone"] for r in records}))
 
 fallback_sum = agent.summary(records)
-summary_text, sum_mode = summarize_shift(records, fallback_summary=fallback_sum)
+records_key = tuple(tuple(sorted(r.items())) for r in records)
+summary_text, sum_mode = cached_shift_summary(records_key, fallback_sum)
 label = "Gemini" if sum_mode == "gemini" else "Rule Fallback"
 st.info(f"**Shift Summary ({label}):** {summary_text}")
 
@@ -70,7 +82,8 @@ with t1:
     if incidents:
         st.subheader("Incident Story")
         for idx, group in enumerate(incidents, 1):
-            story_text, story_mode = build_incident_story(group)
+            group_key = tuple(tuple(sorted(a.items())) for a in group)
+            story_text, story_mode = cached_incident_story(group_key)
             mode_label = "Gemini" if story_mode == "gemini" else "Rule Fallback"
             with st.container(border=True):
                 st.markdown(f"**Incident #{idx}** ({len(group)} linked alerts) — *{mode_label}*")
