@@ -1,0 +1,31 @@
+id,timestamp,zone,battery_pct,description,expected_severity
+1,2026-12-29 00:05:00,Main Gate,95,Person loitering near Main Gate wearing a dark hoodie.,HIGH
+2,2026-12-29 00:12:00,Restricted Vault,92,Unknown person with backpack entered Restricted Vault door.,HIGH
+3,2026-12-29 00:18:00,Garage,89,White SUV entered Garage without scheduled clearance.,HIGH
+4,2026-12-29 00:25:00,Perimeter North,86,Two people climbing the north perimeter fence.,HIGH
+5,2026-12-29 00:31:00,Loading Dock,83,Unidentified individual forcing open a locked crate.,HIGH
+6,2026-12-29 00:40:00,Restricted Vault,79,Door propped open at Restricted Vault with no guard visible.,HIGH
+7,2026-12-29 00:48:00,Main Gate,75,Person lingering behind bushes outside Main Gate for 10 minutes.,HIGH
+8,2026-12-29 00:55:00,Garage,72,Smoke rising from a parked van inside the Garage.,HIGH
+9,2026-12-29 01:02:00,Perimeter North,68,Black sedan idling with headlights off near Perimeter North.,MEDIUM
+10,2026-12-29 01:09:00,Garage,65,White SUV returned and circled the Garage entrance.,MEDIUM
+11,2026-12-29 01:15:00,Loading Dock,62,Delivery truck parked in Loading Dock after midnight.,MEDIUM
+12,2026-12-29 01:22:00,Main Gate,59,Red hatchback passed Main Gate for the second time tonight.,MEDIUM
+13,2026-12-29 01:30:00,Perimeter North,55,Motion detected near the bushes outside Perimeter North.,MEDIUM
+14,2026-12-29 01:38:00,Garage,52,Silver pickup truck parked across two bays in Garage.,MEDIUM
+15,2026-12-29 01:45:00,Main Gate,48,Unattended cardboard box left outside Main Gate.,MEDIUM
+16,2026-12-29 01:52:00,Loading Dock,45,Forklift left running with no operator visible.,MEDIUM
+17,2026-12-29 02:00:00,Perimeter North,42,Stray dog walking along the outer fence.,INFO
+18,2026-12-29 02:06:00,Main Gate,39,Security guard doing routine flashlight check at Main Gate.,INFO
+19,2026-12-29 02:12:00,Loading Dock,36,Routine sweep. Loading Dock empty and locked.,INFO
+20,2026-12-29 02:18:00,Perimeter North,33,Fence looks intact along Perimeter North. No movement.,INFO
+21,2026-12-29 02:24:00,Garage,30,No vehicles moving inside Garage. Lighting normal.,INFO
+22,2026-12-29 02:30:00,Main Gate,28,Tree branches swaying in wind near Main Gate camera.,INFO
+23,2026-12-29 02:36:00,Loading Dock,26,Scheduled security guard patrol logged at Loading Dock.,INFO
+24,2026-12-29 02:42:00,Restricted Vault,24,Restricted Vault door closed and locked. All clear.,INFO
+25,2026-12-29 02:48:00,Perimeter North,22,Clear visibility along Perimeter North. Area quiet.,INFO
+26,2026-12-29 02:55:00,Main Gate,19,Routine check at Main Gate. No suspicious activity.,LOW
+27,2026-12-29 03:01:00,Garage,16,Garage empty. Returning to dock soon.,LOW
+28,2026-12-29 03:08:00,Perimeter North,14,Perimeter North clear during final sweep.,LOW
+29,2026-12-29 03:15:00,Loading Dock,12,Loading Dock locked and quiet.,LOW
+30,2026-12-29 03:22:00,Main Gate,10,No movement detected at Main Gate.,LOW
