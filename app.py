@@ -89,8 +89,8 @@ with t1:
         for idx, group in enumerate(incidents, 1):
             group_key = tuple(tuple(sorted(a.items())) for a in group)
             story_text, story_mode = cached_incident_story(group_key)
-                if story_mode != "gemini":
-                    cached_incident_story.clear(group_key)
+            if story_mode != "gemini":
+                cached_incident_story.clear(group_key)
             mode_label = "Gemini" if story_mode == "gemini" else "Rule Fallback"
             with st.container(border=True):
                 st.markdown(f"**Incident #{idx}** ({len(group)} linked alerts) — *{mode_label}*")
