@@ -45,11 +45,13 @@ Rules decide the alerts, so the same input gives the same result. Gemini describ
 
 | Metric | Rule engine | Gemini |
 | --- | :---: | :---: |
-| Exact matches | 21 / 30 (70.0%) | GEMINI_EXACT |
-| Missed threats | 9 | GEMINI_MISSED |
-| False alarms | 0 | GEMINI_FALSE |
+| Frames evaluated | 30 / 30 | 30 / 30 |
+| Exact matches | 21 / 30 (70.0%) | 26 / 30 (86.7%) |
+| Missed threats | 9 | 1 |
+| False alarms | 0 | 0 |
 
 The rules miss threats worded in ways their keywords do not cover, such as a propped-open restricted door or an unattended box. This is a small test set, so treat the results as indicative.
+Rules currently decide the live alerts. Using Gemini as a second check on routine frames is a next step, and has not been built yet.
 
 ## Scale benchmark
 `bench_scale.py` times the rule engine and SQLite inserts only. It excludes Gemini calls and dashboard rendering. These ranges come from two runs on a test machine; results vary by machine.
