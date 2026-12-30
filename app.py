@@ -161,12 +161,15 @@ with t5:
                     "battery_pct": img_battery,
                     "description": desc,
                 }
+                st.session_state.extra.append(frame)
                 result = agent.process_frame(frame)
                 sev = result.get("severity", "INFO")
                 if sev in ("HIGH", "MEDIUM", "LOW"):
                     st.error(f"**[{sev}] {result.get('event_type')}** — {result.get('alert_reason')} | Action: {result.get('recommended_action')}")
                 else:
                     st.success("**[INFO]** No security alert triggered by your rules.")
+                st.success(f"Saved as Frame #{frame['frame_id']} — now visible in **All Logs**, **Search Index**, and **Ask Agent**.")
+                st.rerun()
 
         
         
