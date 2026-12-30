@@ -13,21 +13,21 @@ def load_eval_rows(path="data/eval.csv"):
 
 
 def classify_with_gemini(client, row):
-    prompt = (
-        "You are a drone security patrol analyst. Classify the following patrol frame "
+        prompt = (
+        "You are a drone security patrol analyst. Classify the patrol frame "
         "into EXACTLY one severity label: HIGH, MEDIUM, LOW, or INFO.\n"
-        "- HIGH: Immediate security breach, unauthorized entry, loitering at night, "
-        "climbing fence, forcing lock, propped restricted door, or fire/smoke.\n"
-        "- MEDIUM: Suspicious but non-immediate (idling vehicle, repeat vehicle, "
-        "unattended package, running unattended equipment, vague motion).\n"
-        "- LOW: Routine/clear scene, but drone battery is <= 20%.\n"
-        "- INFO: Routine patrol, stray animal, clear area, or normal guard check with battery > 20%.\n\n"
+        "- HIGH: Immediate security breach, unauthorized entry, or urgent safety threat.\n"
+        "- MEDIUM: Suspicious activity requiring verification, repeat sightings, or drone battery <= 20%.\n"
+        "- LOW: Minor anomaly with low risk and battery > 20%.\n"
+        "- INFO: Routine patrol, normal operations, or benign activity with battery > 20%.\n\n"
         f"Timestamp: {row['timestamp']}\n"
         f"Zone: {row['zone']}\n"
         f"Battery %: {row['battery_pct']}\n"
         f"Description: {row['description']}\n\n"
         'Respond strictly as JSON: {"severity": "HIGH|MEDIUM|LOW|INFO", "reason": "short reason"}'
     )
+
+        
     try:
         resp = client.models.generate_content(model=MODEL_NAME, contents=prompt)
         text = (resp.text or "").strip()
