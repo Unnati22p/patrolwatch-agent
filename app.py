@@ -163,7 +163,6 @@ with t5:
             if err:
                 st.warning(f"Vision error: {err}")
             else:
-                st.info(f"**Gemini Vision description:** {desc}")
                 frame = {
                     "frame_id": len(records) + 1,
                     "timestamp": img_time,
@@ -176,13 +175,24 @@ with t5:
                 }
                 st.session_state.extra.append(frame)
                 result = agent.process_frame(frame)
-                sev = result.get("severity", "INFO")
-                if sev in ("HIGH", "MEDIUM", "LOW"):
-                    st.error(f"**[{sev}] {result.get('event_type')}** — {result.get('alert_reason')} | Action: {result.get('recommended_action')}")
-                else:
-                    st.success("**[INFO]** No security alert triggered by your rules.")
-                st.success(f"Saved as Frame #{frame['frame_id']} — now visible in **All Logs**, **Search Index**, and **Ask Agent**.")
+                st.session_state.last_vision = {
+                    "frame_id": frame["frame_id"],
+                    "desc": desc,
+                    "result": result,
+                }
                 st.rerun()
+
+    if "last_vision" in st.session_state:
+        lv = st.session_state.last_vision
+        st.info(f"**Gemini Vision description:** {lv['desc']}")
+        res = lv["result"]
+        sev = res.get("severity", "INFO")
+        if sev in ("HIGH", "MEDIUM", "LOW"):
+            st.error(f"**[{sev}] {res.get('event_type')}** — {res.get('alert_reason')} | Action: {res.get('recommended_action')}")
+        else:
+            st.success("**[INFO]** No security alert triggered by your rules.")
+        st.success(f"Saved as Frame #{lv['frame_id']} — now visible in **All Logs**, **Search Index**, and **Ask Agent**.")
+
 
         
         
