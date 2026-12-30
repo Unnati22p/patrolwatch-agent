@@ -99,7 +99,7 @@ def main():
     for r in rows:
         pred = classify_with_gemini(client, r)
         llm_preds.append(pred)
-        time.sleep(0.3)  # gentle pacing for free-tier rate limits
+        time.sleep(4.5)  # gentle pacing for free-tier rate limits
 
     score_predictions(rows, llm_preds, f"Gemini ({MODEL_NAME})")
 
