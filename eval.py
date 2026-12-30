@@ -11,9 +11,8 @@ def load_eval_rows(path="data/eval.csv"):
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
-
 def classify_with_gemini(client, row):
-        prompt = (
+    prompt = (
         "You are a drone security patrol analyst. Classify the patrol frame "
         "into EXACTLY one severity label: HIGH, MEDIUM, LOW, or INFO.\n"
         "- HIGH: Immediate security breach, unauthorized entry, or urgent safety threat.\n"
@@ -26,8 +25,6 @@ def classify_with_gemini(client, row):
         f"Description: {row['description']}\n\n"
         'Respond strictly as JSON: {"severity": "HIGH|MEDIUM|LOW|INFO", "reason": "short reason"}'
     )
-
-        
     try:
         resp = client.models.generate_content(model=MODEL_NAME, contents=prompt)
         text = (resp.text or "").strip()
@@ -39,6 +36,7 @@ def classify_with_gemini(client, row):
     except Exception as e:
         print(f"  [Gemini error on row {row['id']}]: {e}")
         return "ERROR"
+
 
 
 def score_predictions(rows, preds, label):
