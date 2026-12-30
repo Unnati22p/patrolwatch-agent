@@ -75,3 +75,32 @@ def ask_with_gemini(question, records, fallback_answer=""):
         return (text, "gemini") if text else (fallback_answer, "fallback")
     except Exception:
         return fallback_answer, "fallback"
+
+def analyze_image(image_bytes, mime_type="image/jpeg"):
+    """Describe an uploaded surveillance image in 1–2 concise sentences using Gemini Vision."""
+    client = _get_client()
+    if not client:
+        return None, "GEMINI_API_KEY is not configured."
+
+    try:
+        from google.genai import types
+
+        prompt = (
+            "You are a security drone camera analyst. Describe this surveillance image "
+            "in 1 to 2 concise sentences. Focus only on visible people, vehicles "
+            "(include color and type if visible), actions (e.g., parked, loitering, "
+            "entering, climbing), or safety hazards (fire, smoke, broken lock). "
+            "If nothing suspicious is visible, say so clearly."
+        )
+        resp = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=[
+                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                prompt,
+            ],
+        )
+        text = (resp.text or "").strip()
+        return (text, None) if text else (None, "Empty response from Gemini Vision.")
+    except Exception as e:
+        return None, str(e)
+
