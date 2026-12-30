@@ -38,6 +38,9 @@ with st.sidebar.form("new_frame", clear_on_submit=True):
 if "extra" not in st.session_state or st.session_state.get("last") != scenario_name:
     st.session_state.extra = []
     st.session_state.last = scenario_name
+    st.session_state.pop("last_vision", None)
+
+
 
 if submitted and ds.strip():
     fid = len(SCENARIOS[scenario_name]) + len(st.session_state.extra) + 1
