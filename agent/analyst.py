@@ -176,24 +176,6 @@ class DroneSecurityAgent:
         reps = self.repeat_objects()
         rep_txt = ", ".join(f"{k} ({v}x)" for k, v in reps.items()) if reps else "no repeat vehicles"
 
-        api_key = os.getenv("GEMINI_API_KEY")
-        if api_key:
-            try:
-                from google import genai
-                client = genai.Client(api_key=api_key)
-                ctx = "\n".join(
-                    f"[{r['timestamp']}] {r['zone']} | {r['severity']} | {r['description']}"
-                    for r in records
-                )
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents="Write a one-sentence security summary of this drone patrol:\n" + ctx,
-                )
-                if resp.text:
-                    return resp.text.strip()
-            except Exception:
-                pass
-
         if high:
             return f"Checked {len(records)} frames: {len(high)} HIGH alert(s) found (latest at {high[-1]['zone']}), plus {rep_txt}."
         return f"Checked {len(records)} frames: no critical breaches, tracked {rep_txt}."
