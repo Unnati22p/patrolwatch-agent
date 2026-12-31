@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 import pandas as pd
 import streamlit as st
 from agent.analyst import DroneSecurityAgent
@@ -5,6 +7,7 @@ from agent.indexer import FrameIndexer
 from data.scenario import SCENARIOS
 from agent.llm import summarize_shift, ask_with_gemini, analyze_image
 from agent.incidents import group_incidents, build_incident_story
+from agent.video import sample_frames
 
 @st.cache_data(ttl=600, show_spinner=False)
 def cached_shift_summary(records_tuple, fallback_sum):
@@ -39,9 +42,9 @@ if "extra" not in st.session_state or st.session_state.get("last") != scenario_n
     st.session_state.extra = []
     st.session_state.last = scenario_name
     st.session_state.pop("last_vision", None)
+    st.session_state.pop("last_video", None)
 
 if submitted:
-    from datetime import datetime
     try:
         ts = datetime.fromisoformat(ts.strip()).strftime("%Y-%m-%d %H:%M:%S")
     except ValueError:
@@ -84,7 +87,7 @@ if sum_mode != "gemini":
 label = "Gemini" if sum_mode == "gemini" else "Rule Fallback"
 st.info(f"**Shift Summary ({label}):** {summary_text}")
 
-t1, t2, t3, t4, t5 = st.tabs(["Alerts", "All Logs", "Search Index", "Ask Agent", "Analyze Image"])
+t1, t2, t3, t4, t5, t6 = st.tabs(["Alerts", "All Logs", "Search Index", "Ask Agent", "Analyze Image", "Analyze Video"])
 
 
 with t1:
@@ -208,6 +211,63 @@ with t5:
         st.success(f"Saved as Frame #{lv['frame_id']} — now visible in **All Logs**, **Search Index**, and **Ask Agent**.")
 
 
-        
-        
-    
+with t6:
+    st.subheader("Analyze Drone Video (Gemini Vision)")
+    st.caption("Upload a short clip. Up to 6 evenly spaced frames are described by Gemini, checked by the rules and indexed. A vehicle seen in several frames counts as a repeat sighting.")
+
+    v_time = st.text_input("Clip Start Time", value="2026-12-29 01:50:00", key="vid_time")
+    v_zone = st.selectbox(
+        "Zone",
+        ["Main Gate", "Garage", "Loading Dock", "Perimeter North", "Restricted Vault"],
+        key="vid_zone",
+    )
+    v_battery = st.slider("Drone Battery %", 0, 100, 70, key="vid_battery")
+    clip = st.file_uploader("Upload MP4 or MOV", type=["mp4", "mov"], key="vid_file")
+
+    if clip:
+        st.video(clip)
+        if st.button("Analyze Video & Run Rules"):
+            try:
+                start = datetime.fromisoformat(v_time.strip())
+            except ValueError:
+                start = None
+                st.error("Use the time format 2026-12-29 01:50:00")
+            if start:
+                with st.spinner("Sampling frames and analyzing with Gemini Vision..."):
+                    sampled = sample_frames(clip.getvalue(), suffix="." + clip.name.rsplit(".", 1)[-1])
+                    results, errors = [], []
+                    for offset, jpg in sampled:
+                        desc, err = analyze_image(jpg, "image/jpeg")
+                        if err:
+                            errors.append(f"Frame at {offset:.1f}s: {err}")
+                            continue
+                        frame = {
+                            "frame_id": len(records) + len(results) + 1,
+                            "timestamp": (start + timedelta(seconds=int(offset))).strftime("%Y-%m-%d %H:%M:%S"),
+                            "zone": v_zone,
+                            "altitude_m": 19.0,
+                            "lat": 18.5205,
+                            "lon": 73.8565,
+                            "battery_pct": v_battery,
+                            "description": desc,
+                        }
+                        st.session_state.extra.append(frame)
+                        results.append({"offset": offset, "image": jpg, "result": agent.process_frame(frame)})
+                if not sampled:
+                    st.error("Could not read this video. Try a short MP4.")
+                st.session_state.last_video = {"results": results, "errors": errors}
+                st.rerun()
+
+    if "last_video" in st.session_state:
+        lv = st.session_state.last_video
+        for e in lv["errors"]:
+            st.warning(e)
+        if not lv["results"]:
+            st.warning("No frames were analyzed.")
+        for item in lv["results"]:
+            r = item["result"]
+            with st.container(border=True):
+                left, right = st.columns([1, 2])
+                left.image(item["image"], caption=f"{item['offset']:.1f}s into clip")
+                right.markdown(f"**[{r['severity']}] {r['event_type']}** — `{r['timestamp']}`")
+                right.write(r["description"])
