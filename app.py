@@ -215,7 +215,7 @@ with t5:
 
 with t6:
     st.subheader("Analyze Drone Video (Gemini Vision)")
-    st.caption("Upload a short clip. Up to 6 evenly spaced frames are described by Gemini, checked by the rules and indexed. A vehicle seen in several frames counts as a repeat sighting.")
+    st.caption("Upload a short clip. Up to 6 evenly spaced frames are described by Gemini, checked by the rules and indexed. A vehicle seen throughout one clip counts as one sighting.")
 
     v_time = st.text_input("Clip Start Time", value="2026-12-29 01:50:00", key="vid_time")
     v_zone = st.selectbox(
@@ -243,6 +243,7 @@ with t6:
                 with st.spinner("Sampling frames and analyzing with Gemini Vision..."):
                     sampled = sample_frames(clip.getvalue(), suffix="." + clip.name.rsplit(".", 1)[-1])
                     results, errors = [], []
+                    visit_id = f"clip-{len(records) + 1}"
                     for offset, jpg in sampled:
                         desc, err = analyze_image(jpg, "image/jpeg")
                         if err:
@@ -250,6 +251,7 @@ with t6:
                             continue
                         frame = {
                             "frame_id": len(records) + len(results) + 1,
+                            "visit_id": visit_id,
                             "timestamp": (start + timedelta(seconds=int(offset))).strftime("%Y-%m-%d %H:%M:%S"),
                             "zone": v_zone,
                             "altitude_m": 19.0,
