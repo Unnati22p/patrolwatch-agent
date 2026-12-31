@@ -173,6 +173,11 @@ with t5:
     with col_b:
         img_battery = st.slider("Drone Battery %", 0, 100, 75, key="img_battery")
         uploaded_img = st.file_uploader("Upload JPG or PNG", type=["jpg", "jpeg", "png"])
+    sample_img_path = "data/sample_image.jpg"
+    if not uploaded_img and os.path.exists(sample_img_path) and st.checkbox("Use the sample photo"):
+        with open(sample_img_path, "rb") as fh:
+            uploaded_img = io.BytesIO(fh.read())
+        uploaded_img.type = "image/jpeg"
 
     if uploaded_img:
         st.image(uploaded_img, caption="Uploaded Frame", use_container_width=True)
