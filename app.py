@@ -1,3 +1,5 @@
+import io
+import os
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -223,6 +225,11 @@ with t6:
     )
     v_battery = st.slider("Drone Battery %", 0, 100, 70, key="vid_battery")
     clip = st.file_uploader("Upload MP4 or MOV", type=["mp4", "mov"], key="vid_file")
+    sample_path = "data/sample_clip.mp4"
+    if not clip and os.path.exists(sample_path) and st.checkbox("Use the sample clip"):
+        with open(sample_path, "rb") as fh:
+            clip = io.BytesIO(fh.read())
+        clip.name = "sample_clip.mp4"
 
     if clip:
         st.video(clip)
