@@ -96,3 +96,23 @@ def test_no_false_alarm(text):
     r = DroneSecurityAgent().process_frame(
         {"frame_id": 1, "timestamp": "2026-12-29 01:30:00", "zone": "Garage", "description": text})
     assert r["severity"] == "INFO"
+
+
+def test_one_clip_is_one_sighting():
+    ag = DroneSecurityAgent()
+    clip = [ag.process_frame({
+        "frame_id": i, "visit_id": "clip-1", "timestamp": f"2026-12-29 01:50:0{i}",
+        "zone": "Main Gate", "description": "A white SUV is parked in the driveway.",
+    }) for i in range(6)]
+    assert all(r["severity"] == "INFO" for r in clip)
+
+
+@pytest.mark.parametrize("text", [
+    "A white SUV is parked. No suspicious activity or people are visible.",
+    "No people or suspicious activity observed.",
+    "There are no signs of people, fire, or smoke.",
+])
+def test_negated_people_no_alert(text):
+    r = DroneSecurityAgent().process_frame(
+        {"frame_id": 1, "timestamp": "2026-12-29 01:50:00", "zone": "Main Gate", "description": text})
+    assert r["severity"] == "INFO", r
