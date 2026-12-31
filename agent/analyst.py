@@ -34,7 +34,13 @@ def _has_any(text, phrases):
     return any(re.search(r"\b" + re.escape(p) + r"\b", text) for p in phrases)
 
 
+_NEG_NOUN = r"(?:people|persons?|intruders?|activity|fire|smoke|hazards?)"
+_NEG_PHRASE = rf"(?:[\w-]+\s+){{0,3}}?{_NEG_NOUN}"
+
+
 def _strip_negated(text):
+    # "no suspicious activity or people" negates both nouns
+    text = re.sub(rf"\bno\s+{_NEG_PHRASE}(?:(?:\s*,\s*{_NEG_PHRASE})*\s*,?\s+(?:or|and|nor)\s+{_NEG_PHRASE})?\b", " ", text)
     # Drops "no intruder", "no fire or smoke" before looking for threats
     return re.sub(r"\b(no|nobody|no one)\b(\s+[\w-]+(\s+(or|and)\s+[\w-]+)?)?", " ", text)
 
@@ -66,6 +72,7 @@ class DroneSecurityAgent:
         self.battery_rule = battery_rule
         self.counts = Counter()
         self.approved_objects = set()
+        self.seen_visits = set()
 
     def process_frame(self, frame):
         objs = find_objects(frame["description"])
@@ -78,9 +85,15 @@ class DroneSecurityAgent:
         is_approved = (not is_unapproved) and _has_any(desc, APPROVED_KEYWORDS)
         is_departing = any(w in desc for w in ("leaving", "departing", "exiting", "exited"))
 
+        # Frames from one video clip count as a single sighting of each object
+        visit = frame.get("visit_id")
+        new_objs = []
         for o in objs:
             if o != "Scene Check":
-                self.counts[o] += 1
+                if not visit or (visit, o) not in self.seen_visits:
+                    self.counts[o] += 1
+                    new_objs.append(o)
+                    self.seen_visits.add((visit, o))
                 if is_approved and _is_vehicle(o):
                     self.approved_objects.add(o)
 
@@ -134,7 +147,7 @@ class DroneSecurityAgent:
         # 6. Repeat vehicle (skip approved/scheduled daytime routine & departures)
         elif self.repeat_rule:
             for o in objs:
-                if _is_vehicle(o) and self.counts[o] >= 2:
+                if o in new_objs and _is_vehicle(o) and self.counts[o] >= 2:
                     if is_approved or o in self.approved_objects or (not is_night and is_departing):
                         continue
                     event_type = "Repeat Vehicle"
