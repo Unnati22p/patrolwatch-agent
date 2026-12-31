@@ -69,9 +69,11 @@ PYTHONPATH=. python bench_scale.py
 │   ├── video.py        # Video frame sampling
 │   └── incidents.py    # Alert grouping and Incident Story
 ├── data/
-│   ├── scenario.py     # Simulated patrol scenarios
-│   ├── eval.csv        # Labelled evaluation frames
-│   └── sample_clip.mp4 # Sample video
+│   ├── scenario.py      # Simulated patrol scenarios
+│   ├── eval.csv         # Labelled evaluation frames
+│   ├── sample_clip.mp4  # Sample video
+│   └── sample_image.jpg # Sample photo
+
 ├── tests/test_agent.py
 ├── eval.py
 ├── bench_scale.py
@@ -79,6 +81,8 @@ PYTHONPATH=. python bench_scale.py
 ```
 
 Sample clip source: https://www.pexels.com/video/modern-suburban-house-exterior-with-car-29635453/
+
+Sample photo source: https://www.google.com/url?sa=t&source=web&rct=j&url=https%3A%2F%2Fstock.adobe.com%2Fsearch%3Fk%3Dintruder%2Bfence&ved=0CBcQjRxqGAoTCKDwhbKe_ZgDFQAAAAAdAAAAABCVAQ&opi=89978449
 
 ## Limitations
 - No live video stream; sampling can miss events between frames.
